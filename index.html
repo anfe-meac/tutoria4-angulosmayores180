@@ -237,6 +237,8 @@
 
         function drawSumaApp(val) {
             ctxSuma.clearRect(0, 0, canvasSuma.width, canvasSuma.height);
+            // Convertimos el ángulo (ej. 210) a radianes para el dibujo en canvas
+            // Un ángulo mayor a 180, en el canvas con el 0 a la derecha, va por "debajo".
             let radCanvas = (360 - val) * Math.PI / 180;
             
             // --- CORRECCIÓN MÉTODO 1 ---
@@ -262,19 +264,26 @@
             // 3. Área Amarilla (Ángulo extra medido)
             ctxSuma.beginPath();
             ctxSuma.moveTo(CENTER_X, CENTER_Y);
-            // Desde la derecha (0) hasta el ángulo actual
-            ctxSuma.arc(CENTER_X, CENTER_Y, 70, 0, radCanvas, false);
+            // Desde la izquierda (PI) hasta el ángulo actual por abajo
+            ctxSuma.arc(CENTER_X, CENTER_Y, 70, Math.PI, radCanvas, true);
             ctxSuma.fillStyle = "rgba(255, 235, 59, 0.7)"; // Amarillo
             ctxSuma.fill();
 
             drawFlippedProtractor(ctxSuma, false);
 
-            // 4. Arco Superior 180° (Rojo)
+            // 4. Arco Superior 180° (Rojo) indicando que ya está sumado
             ctxSuma.beginPath();
-            ctxSuma.arc(CENTER_X, CENTER_Y, 40, Math.PI, 0, true);
+            // Arco de derecha a izquierda por ARRIBA
+            ctxSuma.arc(CENTER_X, CENTER_Y, 40, 0, Math.PI, true);
             ctxSuma.strokeStyle = "#d32f2f";
             ctxSuma.lineWidth = 4;
             ctxSuma.stroke();
+
+            // Texto "180°" en el arco superior
+            ctxSuma.font = "bold 16px Arial";
+            ctxSuma.fillStyle = "#d32f2f";
+            ctxSuma.textAlign = "center";
+            ctxSuma.fillText("180°", CENTER_X, CENTER_Y - 50);
 
             // 5. Línea Móvil
             let endX = CENTER_X + (RADIUS_OUTER + 30) * Math.cos(radCanvas);
@@ -297,7 +306,7 @@
             ctxSuma.stroke();
 
             // Texto de Cálculo
-            // Aquí extra va desde 180 (que en canvas es 0 radianes a la derecha)
+            // Aquí extra es lo que pasa de 180°
             let extra = val - 180;
             calcSuma.innerHTML = `180° + <span class="highlight-yellow">${extra}°</span> = ${val}°`;
         }
@@ -306,7 +315,7 @@
             ctxResta.clearRect(0, 0, canvasResta.width, canvasResta.height);
             let radCanvas = (360 - val) * Math.PI / 180;
 
-            // --- CORRECCIÓN MÉTODO 2 ---
+            // --- MÉTODO 2 (Intacto) ---
 
             // 1. Línea Base (0°) a la DERECHA (Sólida)
             ctxResta.beginPath();
