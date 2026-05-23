@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ángulos Mayores a 180° - App Interactiva</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.2rem;
+        }
+        .app-container {
+            width: 100%;
+            max-width: 800px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 40px;
+            box-sizing: border-box;
+        }
+        .orange-theme { border-top: 8px solid #f57c00; }
+        .red-theme { border-top: 8px solid #d32f2f; }
+        
+        h2 { text-align: center; font-size: 1.5rem; margin-top: 0;}
+        .orange-theme h2 { color: #f57c00; }
+        .red-theme h2 { color: #d32f2f; }
+
+        .canvas-container {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+            touch-action: none;
+        }
+        canvas {
+            border: 1px dashed #ccc;
+            border-radius: 10px;
+            background-color: #fafafa;
+            cursor: pointer;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 20px;
+        }
+        
+        .calculation-box {
+            background: #f8f9fa;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-align: center;
+            border: 2px solid #e9ecef;
+        }
+        
+        .orange-theme .calculation-box { color: #f57c00; border-color: #ffe0b2; }
+        .red-theme .calculation-box { color: #d32f2f; border-color: #ffcdd2; }
+
+        .highlight-yellow {
+            background-color: #fff59d;
+            padding: 2px 8px;
+            border-radius: 5px;
+            color: #333;
+        }
+
+        input[type=range] {
+            width: 80%;
+            max-width: 400px;
+            height: 10px;
+            border-radius: 5px;
+            outline: none;
+            -webkit-appearance: none;
+            background: #ddd;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .orange-theme input[type=range]::-webkit-slider-thumb { background: #f57c00; }
+        .red-theme input[type=range]::-webkit-slider-thumb { background: #d32f2f; }
+        
+        p.instructions {
+            text-align: center;
+            color: #666;
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Midiendo Ángulos Cóncavos (> 180°)</h1>
+    <p class="subtitle">Dos métodos efectivos usando el transportador</p>
+
+    <div class="app-container orange-theme">
+        <h2>Método 1: Prolongar y Sumar (180° + Ángulo Extra)</h2>
+        <p class="instructions">Arrastra la línea roja o usa la barra para medir el ángulo amarillo.</p>
+        
+        <div class="canvas-container">
+            <canvas id="canvasSuma" width="600" height="400"></canvas>
+        </div>
+        
+        <div class="controls">
+            <div class="calculation-box" id="calcSuma">
+                180° + <span class="highlight-yellow">30°</span> = 210°
+            </div>
+            <input type="range" id="sliderSuma" min="180" max="360" value="210">
+        </div>
+    </div>
+
+    <div class="app-container red-theme">
+        <h2>Método 2: Restar a la Circunferencia (360° - Ángulo Interior)</h2>
+        <p class="instructions">Arrastra la línea roja o usa la barra para medir el ángulo amarillo.</p>
+        
+        <div class="canvas-container">
+            <canvas id="canvasResta" width="600" height="400"></canvas>
+        </div>
+        
+        <div class="controls">
+            <div class="calculation-box" id="calcResta">
+                360° - <span class="highlight-yellow">150°</span> = 210°
+            </div>
+            <input type="range" id="sliderResta" min="180" max="360" value="210">
+        </div>
+    </div>
+
+    <script>
+        // Configuración general
+        const RADIUS_OUTER = 220;
+        const TEXT_RADIUS_OUTER = 190;
+        const TEXT_RADIUS_INNER = 150;
+        const CENTER_X = 300;
+        const CENTER_Y = 120; // Centro más arriba para dejar espacio al transportador invertido
+
+        const canvasSuma = document.getElementById('canvasSuma');
+        const ctxSuma = canvasSuma.getContext('2d');
+        const sliderSuma = document.getElementById('sliderSuma');
+        const calcSuma = document.getElementById('calcSuma');
+
+        const canvasResta = document.getElementById('canvasResta');
+        const ctxResta = canvasResta.getContext('2d');
+        const sliderResta = document.getElementById('sliderResta');
+        const calcResta = document.getElementById('calcResta');
+
+        // Función para dibujar el transportador invertido
+        function drawFlippedProtractor(ctx, isResta) {
+            // Fondo semi-transparente del transportador
+            ctx.beginPath();
+            ctx.arc(CENTER_X, CENTER_Y, RADIUS_OUTER, 0, Math.PI, false); // Arco hacia abajo
+            ctx.lineTo(CENTER_X - RADIUS_OUTER, CENTER_Y);
+            ctx.fillStyle = "rgba(220, 230, 240, 0.3)";
+            ctx.fill();
+            ctx.strokeStyle = "#555";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Punto central
+            ctx.beginPath();
+            ctx.arc(CENTER_X, CENTER_Y, 5, 0, Math.PI * 2);
+            ctx.fillStyle = "#333";
+            ctx.fill();
+
+            // Dibujar marcas y números
+            for (let i = 0; i <= 180; i++) {
+                let rad = i * Math.PI / 180; // De derecha (0) a izquierda (PI)
+                let cosA = Math.cos(rad);
+                let sinA = Math.sin(rad);
+                
+                // Marcas (rayitas)
+                let tickLength = (i % 10 === 0) ? 20 : (i % 5 === 0) ? 12 : 6;
+                ctx.beginPath();
+                ctx.moveTo(CENTER_X + (RADIUS_OUTER - tickLength) * cosA, CENTER_Y + (RADIUS_OUTER - tickLength) * sinA);
+                ctx.lineTo(CENTER_X + RADIUS_OUTER * cosA, CENTER_Y + RADIUS_OUTER * sinA);
+                ctx.strokeStyle = (i % 10 === 0) ? "#333" : "#777";
+                ctx.lineWidth = (i % 10 === 0) ? 2 : 1;
+                ctx.stroke();
+
+                // Números de 10 en 10
+                if (i % 10 === 0) {
+                    let innerNum = i;               // 0 en la derecha, 180 en la izquierda
+                    let outerNum = 180 - i;         // 180 en la derecha, 0 en la izquierda
+
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+
+                    let xOuter = CENTER_X + TEXT_RADIUS_OUTER * cosA;
+                    let yOuter = CENTER_Y + TEXT_RADIUS_OUTER * sinA;
+                    let xInner = CENTER_X + TEXT_RADIUS_INNER * cosA;
+                    let yInner = CENTER_Y + TEXT_RADIUS_INNER * sinA;
+
+                    if (isResta) {
+                        // Método 2 resalta la escala interior (0 a la derecha)
+                        ctx.font = "bold 16px Arial";
+                        ctx.fillStyle = "#d32f2f";
+                        ctx.fillText(innerNum, xInner, yInner);
+
+                        ctx.font = "12px Arial";
+                        ctx.fillStyle = "#aaa";
+                        ctx.fillText(outerNum, xOuter, yOuter);
+                    } else {
+                        // Método 1 resalta la escala exterior (0 a la izquierda)
+                        ctx.font = "12px Arial";
+                        ctx.fillStyle = "#aaa";
+                        ctx.fillText(innerNum, xInner, yInner);
+
+                        ctx.font = "bold 16px Arial";
+                        ctx.fillStyle = "#f57c00";
+                        ctx.fillText(outerNum, xOuter, yOuter);
+                    }
+                }
+            }
+        }
+
+        function drawSumaApp(val) {
+            ctxSuma.clearRect(0, 0, canvasSuma.width, canvasSuma.height);
+            let radCanvas = (360 - val) * Math.PI / 180;
+            
+            // --- CORRECCIÓN MÉTODO 1 ---
+            
+            // 1. Línea Base (180°) a la IZQUIERDA (Sólida)
+            ctxSuma.beginPath();
+            ctxSuma.moveTo(CENTER_X, CENTER_Y);
+            ctxSuma.lineTo(CENTER_X - RADIUS_OUTER - 30, CENTER_Y);
+            ctxSuma.strokeStyle = "#000";
+            ctxSuma.lineWidth = 4;
+            ctxSuma.stroke();
+
+            // 2. Línea Prolongada (0°) a la DERECHA (Punteada)
+            ctxSuma.beginPath();
+            ctxSuma.setLineDash([10, 10]);
+            ctxSuma.moveTo(CENTER_X, CENTER_Y);
+            ctxSuma.lineTo(CENTER_X + RADIUS_OUTER + 30, CENTER_Y);
+            ctxSuma.strokeStyle = "#555";
+            ctxSuma.lineWidth = 3;
+            ctxSuma.stroke();
+            ctxSuma.setLineDash([]); // Reset
+
+            // 3. Área Amarilla (Ángulo extra medido)
+            ctxSuma.beginPath();
+            ctxSuma.moveTo(CENTER_X, CENTER_Y);
+            // Desde la derecha (0) hasta el ángulo actual
+            ctxSuma.arc(CENTER_X, CENTER_Y, 70, 0, radCanvas, false);
+            ctxSuma.fillStyle = "rgba(255, 235, 59, 0.7)"; // Amarillo
+            ctxSuma.fill();
+
+            drawFlippedProtractor(ctxSuma, false);
+
+            // 4. Arco Superior 180° (Rojo)
+            ctxSuma.beginPath();
+            ctxSuma.arc(CENTER_X, CENTER_Y, 40, Math.PI, 0, true);
+            ctxSuma.strokeStyle = "#d32f2f";
+            ctxSuma.lineWidth = 4;
+            ctxSuma.stroke();
+
+            // 5. Línea Móvil
+            let endX = CENTER_X + (RADIUS_OUTER + 30) * Math.cos(radCanvas);
+            let endY = CENTER_Y + (RADIUS_OUTER + 30) * Math.sin(radCanvas);
+            
+            ctxSuma.beginPath();
+            ctxSuma.moveTo(CENTER_X, CENTER_Y);
+            ctxSuma.lineTo(endX, endY);
+            ctxSuma.strokeStyle = "#000";
+            ctxSuma.lineWidth = 4;
+            ctxSuma.stroke();
+
+            // Tirador
+            ctxSuma.beginPath();
+            ctxSuma.arc(endX, endY, 12, 0, Math.PI * 2);
+            ctxSuma.fillStyle = "#f57c00";
+            ctxSuma.fill();
+            ctxSuma.strokeStyle = "white";
+            ctxSuma.lineWidth = 2;
+            ctxSuma.stroke();
+
+            // Texto de Cálculo
+            // Aquí extra va desde 180 (que en canvas es 0 radianes a la derecha)
+            let extra = val - 180;
+            calcSuma.innerHTML = `180° + <span class="highlight-yellow">${extra}°</span> = ${val}°`;
+        }
+
+        function drawRestaApp(val) {
+            ctxResta.clearRect(0, 0, canvasResta.width, canvasResta.height);
+            let radCanvas = (360 - val) * Math.PI / 180;
+
+            // --- CORRECCIÓN MÉTODO 2 ---
+
+            // 1. Línea Base (0°) a la DERECHA (Sólida)
+            ctxResta.beginPath();
+            ctxResta.moveTo(CENTER_X, CENTER_Y);
+            ctxResta.lineTo(CENTER_X + RADIUS_OUTER + 30, CENTER_Y);
+            ctxResta.strokeStyle = "#000";
+            ctxResta.lineWidth = 4;
+            ctxResta.stroke();
+
+            // 1b. Línea Punteada a la IZQUIERDA (180°)
+            ctxResta.beginPath();
+            ctxResta.setLineDash([10, 10]);
+            ctxResta.moveTo(CENTER_X, CENTER_Y);
+            ctxResta.lineTo(CENTER_X - RADIUS_OUTER - 30, CENTER_Y);
+            ctxResta.strokeStyle = "#555";
+            ctxResta.lineWidth = 3;
+            ctxResta.stroke();
+            ctxResta.setLineDash([]); // Reset
+
+            // 2. Área Amarilla (Ángulo interior medido)
+            ctxResta.beginPath();
+            ctxResta.moveTo(CENTER_X, CENTER_Y);
+            // Desde la línea móvil hasta la derecha (0), por abajo
+            ctxResta.arc(CENTER_X, CENTER_Y, 70, 0, radCanvas, false); 
+            ctxResta.fillStyle = "rgba(255, 235, 59, 0.7)"; // Amarillo
+            ctxResta.fill();
+
+            drawFlippedProtractor(ctxResta, true);
+
+            // 3. Arco Superior del Ángulo Mayor (Rojo)
+            ctxResta.beginPath();
+            // Desde 0, dando la vuelta por arriba hasta la línea móvil
+            ctxResta.arc(CENTER_X, CENTER_Y, 40, 0, radCanvas, true);
+            ctxResta.strokeStyle = "#d32f2f";
+            ctxResta.lineWidth = 4;
+            ctxResta.stroke();
+
+            // 4. Línea Móvil
+            let endX = CENTER_X + (RADIUS_OUTER + 30) * Math.cos(radCanvas);
+            let endY = CENTER_Y + (RADIUS_OUTER + 30) * Math.sin(radCanvas);
+            
+            ctxResta.beginPath();
+            ctxResta.moveTo(CENTER_X, CENTER_Y);
+            ctxResta.lineTo(endX, endY);
+            ctxResta.strokeStyle = "#000";
+            ctxResta.lineWidth = 4;
+            ctxResta.stroke();
+
+            // Tirador
+            ctxResta.beginPath();
+            ctxResta.arc(endX, endY, 12, 0, Math.PI * 2);
+            ctxResta.fillStyle = "#d32f2f";
+            ctxResta.fill();
+            ctxResta.strokeStyle = "white";
+            ctxResta.lineWidth = 2;
+            ctxResta.stroke();
+
+            // Texto de Cálculo
+            let interior = 360 - val;
+            calcResta.innerHTML = `360° - <span class="highlight-yellow">${interior}°</span> = ${val}°`;
+        }
+
+        // --- INTERACTIVIDAD ---
+        function updateSuma(val) {
+            sliderSuma.value = val;
+            drawSumaApp(parseInt(val));
+        }
+
+        function updateResta(val) {
+            sliderResta.value = val;
+            drawRestaApp(parseInt(val));
+        }
+
+        sliderSuma.addEventListener('input', (e) => updateSuma(e.target.value));
+        sliderResta.addEventListener('input', (e) => updateResta(e.target.value));
+
+        function handleDrag(e, canvas, isResta) {
+            e.preventDefault(); 
+            let rect = canvas.getBoundingClientRect();
+            
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else if (clientX === undefined) {
+                return;
+            }
+
+            let x = clientX - rect.left - CENTER_X;
+            let y = clientY - rect.top - CENTER_Y;
+
+            let rad_mouse = Math.atan2(y, x);
+            
+            // Limitar a la mitad inferior del círculo (y positivo en canvas)
+            if (y < 0) {
+                if (x < 0) rad_mouse = Math.PI; // Límite izquierdo (180°)
+                else rad_mouse = 0;             // Límite derecho (360°)
+            }
+            
+            // Convertir rad_mouse a grados estándar (180 a 360)
+            let val = Math.round(360 - (rad_mouse * 180 / Math.PI));
+            if (val === 360 && rad_mouse > Math.PI/2) val = 180; // Corrección de borde
+            
+            if (val < 180) val = 180;
+            if (val > 360) val = 360;
+
+            if (isResta) updateResta(val);
+            else updateSuma(val);
+        }
+
+        function setupInteractions(canvas, isResta) {
+            let isDragging = false;
+            const startDrag = (e) => { isDragging = true; handleDrag(e, canvas, isResta); };
+            const onDrag = (e) => { if (isDragging) handleDrag(e, canvas, isResta); };
+            const stopDrag = () => { isDragging = false; };
+
+            canvas.addEventListener('mousedown', startDrag);
+            canvas.addEventListener('mousemove', onDrag);
+            window.addEventListener('mouseup', stopDrag);
+            
+            canvas.addEventListener('touchstart', startDrag, {passive: false});
+            canvas.addEventListener('touchmove', onDrag, {passive: false});
+            window.addEventListener('touchend', stopDrag);
+        }
+
+        setupInteractions(canvasSuma, false);
+        setupInteractions(canvasResta, true);
+
+        // Inicialización
+        updateSuma(210);
+        updateResta(210);
+    </script>
+</body>
+</html>
